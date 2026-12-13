@@ -1,0 +1,73 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({ channel: "chrome" });
+const url = "http://127.0.0.1:3000";
+const run = Date.now();
+async function open(email, link = url, width = 1280) {
+  const p = await browser.newPage({ viewport: { width, height: 860 } });
+  p.setDefaultTimeout(12000);
+  p.on("pageerror", (e) => console.log(e.message));
+  await p.goto(link);
+  await p.getByLabel("Work email").fill(email);
+  await p.getByText("Continue", { exact: true }).click();
+  return p;
+}
+try {
+  const owner = await open("alex+" + run + "@example.test");
+  await owner.getByLabel("Company name").fill("Studio North");
+  await owner.getByText("Create company", { exact: true }).click();
+  await owner.getByLabel("Task name").fill("Private draft");
+  await owner.getByText("Add task").click();
+  await owner.getByText("Private draft").waitFor();
+  await owner.getByLabel("Task name").fill("Team planning");
+  await owner.getByLabel("Visibility").selectOption("company");
+  await owner.getByText("Add task").click();
+  await owner.getByText("Team planning").waitFor();
+  await owner.screenshot({ path: "/private/tmp/corpos-home.png" });
+  await owner.getByText("Invite employees").click();
+  const email = "sam+" + run + "@example.test";
+  await owner.getByLabel("Employee email").fill(email);
+  await owner.getByText("Create invite").click();
+  const link = decodeURIComponent(await owner.locator("a").getAttribute("href"))
+    .split(": ")
+    .at(-1);
+  assert(link.startsWith(url + "/?invite="));
+  const wrong = await open("wrong" + run + "@example.test", link);
+  await wrong.getByText("Accept invitation").click();
+  await wrong
+    .getByRole("alert")
+    .getByText(/different email/)
+    .waitFor();
+  const employee = await open(email, url, 375);
+  await employee.getByText("Accept invitation").click();
+  await employee.getByText("Shared", { exact: true }).click();
+  await employee.getByText("Team planning").waitFor();
+  assert.equal(await employee.getByText("Private draft").count(), 0);
+  assert.equal(await employee.getByText("Invite employees").count(), 0);
+  assert(
+    await employee.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await employee.screenshot({
+    path: "/private/tmp/corpos-small.png",
+    fullPage: true,
+  });
+  await employee.goto(link);
+  await employee.getByText("Accept invitation").click();
+  await employee
+    .getByRole("alert")
+    .getByText(/expired/)
+    .waitFor();
+  await owner.reload();
+  await owner.getByText("2 members", { exact: false }).waitFor();
+  console.log(
+    "Owner, wrong account, invited viewer, privacy, mobile width and replay passed",
+  );
+} catch (e) {
+  for (const c of browser.contexts())
+    console.log((await c.pages()[0].locator("body").innerText()).slice(0, 500));
+  throw e;
+} finally {
+  await browser.close();
+}

@@ -38,7 +38,7 @@ test('tenant boundaries', async t => {
     create role authenticated;
     create role anon;
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
     create function auth.uid() returns uuid language sql stable as $$
       select current_setting('request.jwt.claim.sub', true)::uuid
     $$;
@@ -122,5 +122,38 @@ test('tenant boundaries', async t => {
     } finally {
       await db.exec('rollback')
     }
+  })
+  await t.test('verified onboarding, invitation lifecycle and tenant role checks',async()=>{
+    const scalar=async(sql,...params)=>(await db.query('select '+sql+' as result',params)).rows[0].result
+    const send=(role='viewer')=>scalar("invite_employee($1,'Bob@example.test',$2)",org,role)
+    const accept=link=>scalar('accept_invite($1)',link)
+    await db.exec(`reset role; update auth.users set email_confirmed_at=now(),email=case id when '${alice}' then 'alice@example.test' when '${bob}' then 'bob@example.test' else 'other@example.test' end;set role anon`)
+    await assert.rejects(scalar("create_company('Test')"),{code:'42501'})
+    await login(alice)
+    const org=await scalar("create_company('Test')")
+    assert.equal(await scalar('member_role($1)',org),'owner')
+    const cancelled=await send()
+    await scalar('cancel_invite($1)',cancelled)
+    const expired=await send()
+    await db.exec(`reset role; update invitations set expires_at=now() where invitation_id='${expired}';update auth.users set email_confirmed_at=null where id='${bob}'`)
+    await login(alice)
+    const link=await send('admin')
+    await login(shared)
+    assert.deepEqual(await scalar('my_invites()'),[])
+    await assert.rejects(accept(link),/different email/)
+    await assert.rejects(send(),/Permission denied/)
+    await login(bob)
+    await assert.rejects(accept(link),/different email/)
+    await db.exec(`reset role;update auth.users set email_confirmed_at=now() where id='${bob}'`)
+    await login(bob)
+    for (const invalid of [cancelled,expired])await assert.rejects(accept(invalid),/invalid/)
+    assert.equal((await scalar('my_invites()'))[0].link,link)
+    assert.equal(await accept(link),org)
+    await assert.rejects(accept(link),/invalid/)
+    assert.equal(await scalar('member_role($1)',org),'admin')
+    await assert.rejects(scalar("invite_employee($1,'other@example.test','admin')",org),/Permission denied/)
+    assert.equal((await scalar("workspace($1)",org)).members.length,2)
+    await login(shared)
+    assert.deepEqual((await scalar("workspace($1)",org)).members,[])
   })
 })
