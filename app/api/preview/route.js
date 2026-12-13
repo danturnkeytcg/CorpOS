@@ -49,6 +49,15 @@ export async function POST(req) {
   if (action === "session") return NextResponse.json(user ?? null);
   if (!user) return new Response("Sign in again", { status: 401 });
   const calls = {
+    my_dashboards: ["select my_dashboards($1)", args.company],
+    save_dashboard: [
+      "select save_dashboard($1,$2,$3,$4,$5)",
+      args.company,
+      args.target,
+      args.page_title,
+      JSON.stringify(args.layout),
+      args.version,
+    ],
     report_library: ["select report_library($1)", args.company],
     report_history: ["select report_history($1,$2)", args.company, args.target],
     arrange_reports: [

@@ -7,6 +7,7 @@ const db = new PGlite()
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 const [a,b,alice,bob,shared] = [1,2,3,4,5].map(id)
 const changes = {
+  dashboard_pages:["title='Other'",`(org_id,title,blocks) values ('${b}','Other','[{}]')`],
   metric_reports:["title='changed'",`(org_id,creator_id,title,unit,visibility) values ('${b}','${bob}','Test','number','company')`],
   report_imports:["filename='changed'",`(org_id,report_id,source_date,filename,mapping,observations) values ('${b}','${b}',current_date,'x','{}','[]')`],
   report_preferences:["position=2",`(org_id,report_id,position) values ('${b}','${b}',1)`],
@@ -63,6 +64,7 @@ test('tenant boundaries', async t => {
         values ('${org}','person@example.test','viewer',now()+interval '1 day');
       insert into tasks (org_id,creator_id,title,visibility)
         values ('${org}','${user}','Team update','company');
+      insert into dashboard_pages values ('${org}','${org}','${user}','Personal','[{}]');
       insert into metric_reports values ('${org}','${org}','${user}','Test','number','private');
       insert into report_imports values ('${org}','${org}',now(),current_date,'fixture.csv','{}','[{"day":"2026-01-01","value":1,"category":"A"}]');
       insert into report_preferences values ('${org}','${org}','${user}',1);
@@ -82,6 +84,19 @@ test('tenant boundaries', async t => {
       await denied(`delete from ${table} where org_id = '${b}'`)
     })
   }
+  await t.test('private dashboards and conflict handling', async()=>{
+    await login(shared)
+    const pages=async()=>(await db.query("select my_dashboards($1) pages",[a])).rows[0].pages
+    assert.deepEqual(await pages(),[])
+    const save=(target,version)=>db.query("select save_dashboard($1,$2,'Test','[{}]',$3)",[a,target,version])
+    await save(null,null)
+    const [p]=await pages()
+    await save(p.page_id,p.updated_at)
+    await assert.rejects(save(p.page_id,p.updated_at),/dashboard changed/)
+    await login(alice)
+    await assert.rejects(save(p.page_id,p.updated_at),/dashboard changed/)
+    assert.equal((await pages()).length,1)
+  })
   await t.test('snapshot totals, imports and private relevance settings', async()=>{
     const rpc=async(sql,...args)=>(await db.query('select '+sql+' val',args)).rows[0].val
     const save=(org,target=null,date='2026-02-03',value=4)=>rpc(

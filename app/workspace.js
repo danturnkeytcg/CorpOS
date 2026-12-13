@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
+  PanelsTopLeft,
   ChartColumn,
   Layers,
   LayoutDashboard,
@@ -359,22 +360,26 @@ export default function Workspace({ preview }) {
           </select>
         </div>
         <nav>
-          {["Home", "Reports", ...(admin ? ["Team"] : [])].map((tab) => (
-            <button
-              key={tab}
-              className={tab === view ? "selected" : "plain"}
-              onClick={() => go(tab)}
-            >
-              {tab === "Home" ? (
-                <LayoutDashboard />
-              ) : tab === "Reports" ? (
-                <ChartColumn />
-              ) : (
-                <Users />
-              )}
-              {tab}
-            </button>
-          ))}
+          {["Home", "Reports", "Pages", ...(admin ? ["Team"] : [])].map(
+            (tab) => (
+              <button
+                key={tab}
+                className={tab === view ? "selected" : "plain"}
+                onClick={() => go(tab)}
+              >
+                {tab === "Home" ? (
+                  <LayoutDashboard />
+                ) : tab === "Pages" ? (
+                  <PanelsTopLeft />
+                ) : tab === "Reports" ? (
+                  <ChartColumn />
+                ) : (
+                  <Users />
+                )}
+                {tab}
+              </button>
+            ),
+          )}
         </nav>
         <footer>
           {badge}

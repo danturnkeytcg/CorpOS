@@ -33,3 +33,16 @@ Run `npm test` for migration and policy tests, `npm run build` for the productio
 Members can create private tasks. Editors, admins and owners can also share tasks. Only the creator can change task completion, subject to current permissions. Owners can invite admins, editors and viewers. Admins can invite editors and viewers. Both can inspect the roster and revoke pending invitations. Membership revocation is separate from invitation cancellation. The app does not yet support offboarding or reactivating a revoked membership.
 
 SQL migrations define the authenticated RPCs and row policies. Provisioning and invitation functions use restricted definer privileges with explicit authorization checks. Dashboard task reads run with the caller's permissions. The briefing uses task dates and completion counts. No external data sources or language models are connected.
+
+## Company email settings
+
+Company setup suggests the founder's email domain. Owners can change or remove it in Team. A saved domain restricts new invitations and acceptance to exact, verified addresses at that domain. Changing the domain revokes incompatible pending invitations. It leaves existing memberships intact. Matching a domain alone never grants access. The choice of Gmail, Microsoft 365 or the default mail app controls the invitation draft. No mailbox access is requested.
+
+## Try a complete reporting workflow
+
+1. In Reports, choose New report. Try Sales overview or map your own CSV. Pick an ISO date column, an additive numeric measure, and an optional group. Check the preview and choose private or company visibility.
+2. Save, filter by date and group, and export the filtered daily totals. To refresh, use Replace data on the existing report. Provide the entire dataset and its snapshot date. Repeating identical data with the same snapshot date leaves the report unchanged. Older snapshots are rejected. Import history retains mapped records. Source files and unmapped columns stay on the device.
+3. Home shows the first three reports in your personal order. The change card compares the latest total with the average of up to four preceding reported dates. Missing dates are skipped. Follow up creates a private task. Dismissal lasts until that report receives a new snapshot.
+4. Pages offers executive, sales and inventory templates. In edit mode, rearrange blocks, switch sources, change widths, add a note, and save. The inventory template defaults to the latest date to avoid summing stock over time. Saved layouts are private to the current person and company.
+
+The CSV importer accepts up to 5,000 rows and 2 MB per file. Do not upload sensitive business data until access rules, retention and recovery have been reviewed. The current version returns the latest grouped observations for every visible report in one call. Large deployments will need paginated report data and precomputed summaries.

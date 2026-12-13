@@ -15,3 +15,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
+      - name: Check workspace in Chrome using synthetic accounts
+        timeout-minutes: 5
+        run: |
+          npm run preview > "$RUNNER_TEMP/preview.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 15 --retry-delay 2 --retry-connrefused --fail --silent http://127.0.0.1:3000/ >/dev/null
+          node tests/preview.mjs

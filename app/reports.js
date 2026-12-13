@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Papa from "papaparse";
 import { parseCSV, templates, validate, summarize } from "./metrics.mjs";
+import Pages from "./pages";
 import "./reports.css";
 
 const fmt = (value, unit) =>
@@ -468,6 +469,20 @@ export default function Reports({
   }, [view]);
   if (problem) return <p role="alert">{problem}</p>;
   if (!reports) return <p>Loading reports…</p>;
+  if (view === "Pages")
+    return (
+      <Pages
+        reports={reports}
+        org={org}
+        api={api}
+        busy={busy}
+        run={run}
+        go={go}
+        fmt={fmt}
+        Chart={Chart}
+        DataTable={DataTable}
+      />
+    );
   const home = view === "Home";
   const open = (r) =>
     run(async () => {

@@ -189,3 +189,131 @@ h3 {
     font-size: 25px;
   }
 }
+.blockGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding-bottom: 25px;
+}
+.blockGrid .wide {
+  grid-column: 1/-1;
+}
+.blockGrid section {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.blockGrid section[draggable="true"] {
+  cursor: grab;
+}
+.blockGrid .inputs {
+  margin: 5px 0;
+}
+.editBlock {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+}
+.editBlock label {
+  font-size: 13px;
+  margin-right: 16px;
+}
+.editBlock input[type="checkbox"] {
+  min-height: 0;
+  width: auto;
+  margin-right: 5px;
+  accent-color: var(--green);
+}
+.pages .tabs {
+  overflow: auto;
+}
+.pages .tabs button {
+  max-width: 260px;
+  overflow: hidden;
+  display: block;
+  text-overflow: ellipsis;
+  flex: none;
+}
+.pages .metric {
+  display: block;
+  font:
+    38px Georgia,
+    serif;
+  margin: 24px 0;
+}
+.pages .cards section > svg:not(.trend) {
+  width: 32px;
+  height: 32px;
+  color: var(--green);
+  margin: 12px 0;
+}
+.ranking {
+  margin-top: 12px;
+  max-height: 340px;
+  overflow: auto;
+}
+.ranking .item {
+  padding: 9px 0;
+}
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
+@media (max-width: 900px) {
+  .blockGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  aside nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    padding: 0;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  aside footer {
+    position: static;
+    grid-column: 1/-1;
+    grid-row: 3;
+    justify-content: space-between;
+  }
+  footer .identity {
+    display: flex;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  footer .identity b {
+    display: none;
+  }
+  footer .identity small {
+    display: none;
+  }
+  footer button,
+  nav button {
+    white-space: normal;
+    gap: 3px;
+    font-size: 12px;
+    min-height: 30px;
+    padding: 4px;
+  }
+  nav svg:not(.scene, .trend) {
+    width: 14px;
+    height: 14px;
+  }
+}
+.pages .row {
+  justify-content: flex-start;
+}
+.pages .row button {
+  margin-left: 0;
+}
+.pages .heading {
+  flex-wrap: wrap;
+}
+.pages .heading button svg {
+  color: inherit;
+}
