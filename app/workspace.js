@@ -73,7 +73,21 @@ export default function Workspace({ preview }) {
     if (id) localStorage.setItem("company", id);
   }
   async function start() {
-    const link = new URL(location.href).searchParams.get("invite");
+    const params = new URL(location.href).searchParams;
+    const link = params.get("invite");
+    const authError =
+      params.has("error") ||
+      new URLSearchParams(location.hash.slice(1)).has("error");
+    if (!preview && authError) {
+      history.replaceState(
+        null,
+        "",
+        link ? "/?invite=" + encodeURIComponent(link) : "/",
+      );
+      setError(
+        "This sign-in link is invalid or expired. Request a fresh link and open it on this device.",
+      );
+    }
     setInvite(link);
     const u = await api("session");
     setUser(u);
@@ -147,7 +161,10 @@ export default function Workspace({ preview }) {
                 <h1>{invite ? "Join your team" : "Welcome to CorpOS"}</h1>
                 {sent ? (
                   <>
-                    <p>Check {sent} for a secure sign-in link.</p>
+                    <p>
+                      Check {sent} for a secure sign-in link. Open it on this
+                      device. Pending invitations will appear after sign-in.
+                    </p>
                     <button className="plain" onClick={() => setSent("")}>
                       Use another email
                     </button>
@@ -189,6 +206,27 @@ export default function Workspace({ preview }) {
                 {invite ? (
                   <>
                     <h1>{offer ? "Join " + offer.name : "Join your team"}</h1>
+                    {incoming.length > 1 && (
+                      <select
+                        aria-label="Pending invitations"
+                        value={invite}
+                        onChange={(e) => {
+                          setInvite(e.target.value);
+                          setError("");
+                        }}
+                      >
+                        {!offer && (
+                          <option disabled value={invite}>
+                            Choose a company
+                          </option>
+                        )}
+                        {incoming.map((i) => (
+                          <option key={i.link} value={i.link}>
+                            {i.name} · {i.role}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <p>
                       {offer
                         ? "You’ve been invited as " + offer.role + "."
@@ -357,6 +395,9 @@ export default function Workspace({ preview }) {
               <p>
                 Create a single-use link, then copy it or open an email draft.
                 Links expire in seven days.
+                {!preview &&
+                  ["localhost", "127.0.0.1"].includes(location.hostname) &&
+                  " Local links only work on this computer. Use a hosted address for teammates on other devices."}
               </p>
               <form
                 className="row"

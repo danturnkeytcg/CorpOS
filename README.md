@@ -13,7 +13,7 @@ Run `npm ci`, then `npm run preview` and open http://127.0.0.1:3000. Use fiction
 
 ## Connect Supabase
 
-Use a dedicated Supabase project with email sign-in, email verification and signups enabled. After `npx supabase login`, verify the target with `npx supabase projects list`. Link with `npx supabase link --project-ref YOUR_PROJECT_REF`. Review `npx supabase db push --dry-run` before applying `npx supabase db push` to the intended database.
+Use a dedicated Supabase project with email sign-in, email verification and signups enabled. After `npx supabase login`, verify the target with `npx supabase projects list`. Link with `npx supabase link --project-ref YOUR_PROJECT_REF`. Review `npx supabase db push --remote --dry-run --skip-vault` before applying `npx supabase db push --remote --skip-vault` to the intended database.
 
 Set these in .env.local and in the hosting environment. Never include a secret or service-role key.
 
@@ -23,6 +23,8 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
 Run `npm run dev` and open http://localhost:3000. Configure Supabase Auth's site URL and allowed redirects for the app origin including the trailing slash. The default email magic link creates or signs into an account. Use a reachable HTTPS deployment and configure SMTP before inviting outside employees. Invitation creation generates a copyable URL and an email draft. The sender delivers that draft. Each link requires the matching verified email and expires in seven days. Pending invitations also appear after sign-in.
+
+Use `node --env-file=.env.local tests/hosted.mjs` to check email signup settings, confirmation requirements and anonymous access on the linked deployment. The script uses the publishable key and performs no writes. For end-to-end testing, use two email addresses that can receive sign-in links. Confirm that the second account sees only shared tasks and its own private tasks. Sign out and back in to check persistence.
 
 ## Authorization and tests
 
