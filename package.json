@@ -1,0 +1,10 @@
+{
+  "name": "corpos",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/isolation/*.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}
