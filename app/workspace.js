@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
+  ChartColumn,
   Layers,
   LayoutDashboard,
   Users,
@@ -19,6 +20,8 @@ import {
   Send,
 } from "lucide-react";
 import { call } from "./client";
+import { EmailFields, draft } from "./email";
+import Reports from "./reports";
 import Landscape from "./landscape";
 
 function Logo() {
@@ -262,7 +265,7 @@ export default function Workspace({ preview }) {
                     </p>
                     <form
                       onSubmit={submit(async (fields) => {
-                        await load(await api("create_company", fields));
+                        await load(await api("setup_company", fields));
                         setView("Home");
                       })}
                     >
@@ -276,6 +279,7 @@ export default function Workspace({ preview }) {
                           placeholder="Company name"
                         />
                       </label>
+                      <EmailFields email={user.email} />
                       <button disabled={busy}>
                         Create company
                         <ArrowRight />
@@ -355,13 +359,19 @@ export default function Workspace({ preview }) {
           </select>
         </div>
         <nav>
-          {["Home", ...(admin ? ["Team"] : [])].map((tab) => (
+          {["Home", "Reports", ...(admin ? ["Team"] : [])].map((tab) => (
             <button
               key={tab}
               className={tab === view ? "selected" : "plain"}
               onClick={() => go(tab)}
             >
-              {tab === "Home" ? <LayoutDashboard /> : <Users />}
+              {tab === "Home" ? (
+                <LayoutDashboard />
+              ) : tab === "Reports" ? (
+                <ChartColumn />
+              ) : (
+                <Users />
+              )}
               {tab}
             </button>
           ))}
@@ -393,6 +403,11 @@ export default function Workspace({ preview }) {
             <section>
               <h2>Invite an employee</h2>
               <p>
+                {company.employee_domain
+                  ? "Only @" + company.employee_domain + " employees can join."
+                  : "Invitations are open to any email domain."}
+              </p>
+              <p>
                 Create a single-use link, then copy it or open an email draft.
                 Links expire in seven days.
                 {!preview &&
@@ -411,7 +426,9 @@ export default function Workspace({ preview }) {
                   type="email"
                   aria-label="Employee email"
                   name="recipient"
-                  placeholder="employee@company.com"
+                  placeholder={
+                    "employee@" + (company.employee_domain || "company.com")
+                  }
                   required
                 />
                 <select aria-label="Role" name="permission">
@@ -453,23 +470,9 @@ export default function Workspace({ preview }) {
                     {copied === i.invitation_id ? "Copied" : "Copy link"}
                   </button>
                   <a
-                    href={
-                      "mailto:" +
-                      encodeURIComponent(i.email) +
-                      "?subject=" +
-                      encodeURIComponent(
-                        "Join " + company.name + " on CorpOS",
-                      ) +
-                      "&body=" +
-                      encodeURIComponent(
-                        "Use this link within seven days to join " +
-                          company.name +
-                          " with " +
-                          i.email +
-                          ": " +
-                          inviteURL(i.invitation_id),
-                      )
-                    }
+                    href={draft(company, i.email, inviteURL(i.invitation_id))}
+                    target="_blank"
+                    rel="noreferrer"
                   >
                     <Mail />
                     Email
@@ -489,6 +492,27 @@ export default function Workspace({ preview }) {
                 </div>
               ))}
             </section>
+            {company.role === "owner" && (
+              <section>
+                <h2>Company email settings</h2>
+                <form
+                  key={org}
+                  onSubmit={submit(async (fields) => {
+                    await api("set_email_policy", { company: org, ...fields });
+                    await load(org);
+                    setCopied("settings");
+                  })}
+                >
+                  <EmailFields
+                    key={JSON.stringify(company)}
+                    company={company}
+                    invites={data.invites}
+                  />
+                  <button disabled={busy}>Save email settings</button>
+                  {copied === "settings" && <p role="status">Settings saved</p>}
+                </form>
+              </section>
+            )}
             <section>
               <h2>Members · {data.members.length}</h2>
               {data.members.map((m) => (
@@ -502,166 +526,198 @@ export default function Workspace({ preview }) {
           </>
         ) : (
           <>
-            <div className="hero">
-              <Landscape />
-              <div>
-                <strong>
-                  <Sun />
-                  Daily briefing
-                </strong>
-                <h1>
-                  Good{" "}
-                  {now.getHours() < 12
-                    ? "morning"
-                    : now.getHours() < 18
-                      ? "afternoon"
-                      : "evening"}
-                  , {name[0].toUpperCase() + name.slice(1)}.
-                </h1>
-                <p>{summary}</p>
+            {view === "Home" && (
+              <div className="hero">
+                <Landscape />
+                <div>
+                  <strong>
+                    <Sun />
+                    Daily briefing
+                  </strong>
+                  <h1>
+                    Good{" "}
+                    {now.getHours() < 12
+                      ? "morning"
+                      : now.getHours() < 18
+                        ? "afternoon"
+                        : "evening"}
+                    , {name[0].toUpperCase() + name.slice(1)}.
+                  </h1>
+                  <p>{summary}</p>
+                </div>
               </div>
-            </div>
-            <div className="grid">
-              <section>
-                <div className="heading">
-                  <h2>My tasks</h2>
-                  <ClipboardList />
-                </div>
-                <form
-                  key={org}
-                  onSubmit={submit(async (fields) => {
+            )}
+            <Reports
+              key={org}
+              company={company}
+              user={user}
+              view={view}
+              api={api}
+              run={run}
+              busy={busy}
+              go={go}
+              today={today}
+              addTask={(title) =>
+                run(async () => {
+                  if (!active.some((t) => t.title === title)) {
                     await api("add", {
-                      ...fields,
                       org_id: org,
-                      title: fields.title.trim(),
-                      due_on: fields.due_on || null,
+                      title,
+                      due_on: today,
+                      visibility: "private",
                     });
-                    setFilter("Open");
                     await load(org);
-                  })}
-                >
-                  <input
-                    aria-label="Task name"
-                    name="title"
-                    placeholder="What needs doing?"
-                    required
-                    maxLength="500"
-                  />
-                  <div className="row">
-                    <input aria-label="Due date" type="date" name="due_on" />
-                    {company.role !== "viewer" ? (
-                      <select name="visibility" aria-label="Visibility">
-                        <option value="private">Private</option>
-                        <option value="company">Company</option>
-                      </select>
-                    ) : (
-                      <small>
-                        <Lock />
-                        Private
-                      </small>
-                    )}
-                    <button disabled={busy}>
-                      <Plus />
-                      Add task
-                    </button>
+                  }
+                  setFilter("Open");
+                  document
+                    .getElementById("mytasks")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                })
+              }
+            />
+            {view === "Home" && (
+              <div className="grid">
+                <section>
+                  <div className="heading">
+                    <h2 id="mytasks">My tasks</h2>
+                    <ClipboardList />
                   </div>
-                </form>
-                <div className="tabs">
-                  {["Open", "Done", "Shared"].map((x) => (
-                    <button
-                      className={x === filter ? "selected" : "plain"}
-                      key={x}
-                      onClick={() => setFilter(x)}
-                    >
-                      {x}
-                    </button>
-                  ))}
-                </div>
-                {!shown.length && (
-                  <p className="empty">
-                    {filter === "Shared"
-                      ? "Company tasks will appear here."
-                      : filter === "Done"
-                        ? "Completed tasks will appear here."
-                        : "No open tasks."}
-                  </p>
-                )}
-                {shown.map((t) => (
-                  <div className="item" key={t.task_id}>
-                    <button
-                      className="box"
-                      aria-label={t.completed ? "Reopen" : "Complete"}
-                      disabled={
-                        busy ||
-                        user.id !== t.creator_id ||
-                        (company.role === "viewer" &&
-                          t.visibility === "company")
-                      }
-                      onClick={() =>
-                        run(async () => {
-                          await api("toggle", {
-                            task_id: t.task_id,
-                            org_id: org,
-                            completed: !t.completed,
-                          });
-                          await load(org);
-                        })
-                      }
-                    >
-                      {t.completed && <Check />}
-                    </button>
-                    <span>{t.title}</span>
-                    {t.visibility === "company" ? <Users /> : <Lock />}
-                    {t.due_on && (
-                      <small
-                        className={
-                          !t.completed && t.due_on < today ? "late" : ""
+                  <form
+                    key={org}
+                    onSubmit={submit(async (fields) => {
+                      await api("add", {
+                        ...fields,
+                        org_id: org,
+                        title: fields.title.trim(),
+                        due_on: fields.due_on || null,
+                      });
+                      setFilter("Open");
+                      await load(org);
+                    })}
+                  >
+                    <input
+                      aria-label="Task name"
+                      name="title"
+                      placeholder="What needs doing?"
+                      required
+                      maxLength="500"
+                    />
+                    <div className="row">
+                      <input aria-label="Due date" type="date" name="due_on" />
+                      {company.role !== "viewer" ? (
+                        <select name="visibility" aria-label="Visibility">
+                          <option value="private">Private</option>
+                          <option value="company">Company</option>
+                        </select>
+                      ) : (
+                        <small>
+                          <Lock />
+                          Private
+                        </small>
+                      )}
+                      <button disabled={busy}>
+                        <Plus />
+                        Add task
+                      </button>
+                    </div>
+                  </form>
+                  <div className="tabs">
+                    {["Open", "Done", "Shared"].map((x) => (
+                      <button
+                        className={x === filter ? "selected" : "plain"}
+                        key={x}
+                        onClick={() => setFilter(x)}
+                      >
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                  {!shown.length && (
+                    <p className="empty">
+                      {filter === "Shared"
+                        ? "Company tasks will appear here."
+                        : filter === "Done"
+                          ? "Completed tasks will appear here."
+                          : "No open tasks."}
+                    </p>
+                  )}
+                  {shown.map((t) => (
+                    <div className="item" key={t.task_id}>
+                      <button
+                        className="box"
+                        aria-label={t.completed ? "Reopen" : "Complete"}
+                        disabled={
+                          busy ||
+                          user.id !== t.creator_id ||
+                          (company.role === "viewer" &&
+                            t.visibility === "company")
+                        }
+                        onClick={() =>
+                          run(async () => {
+                            await api("toggle", {
+                              task_id: t.task_id,
+                              org_id: org,
+                              completed: !t.completed,
+                            });
+                            await load(org);
+                          })
                         }
                       >
-                        {t.due_on === today
-                          ? "Today"
-                          : format(new Date(t.due_on + "T12:00"))}
-                      </small>
-                    )}
-                  </div>
-                ))}
-              </section>
-              <div>
-                <section>
-                  <h2>My progress</h2>
-                  <div className="progress">
-                    <CircleCheck />
-                    <strong>
-                      {done} of {mine.length}
-                    </strong>{" "}
-                    completed
-                  </div>
-                  <progress max={mine.length || 1} value={done} />
-                  <div className="item">
-                    <span>Due today</span>
-                    {due}
-                  </div>
-                  <div className="item">
-                    <span>Overdue</span>
-                    {late}
-                  </div>
+                        {t.completed && <Check />}
+                      </button>
+                      <span>{t.title}</span>
+                      {t.visibility === "company" ? <Users /> : <Lock />}
+                      {t.due_on && (
+                        <small
+                          className={
+                            !t.completed && t.due_on < today ? "late" : ""
+                          }
+                        >
+                          {t.due_on === today
+                            ? "Today"
+                            : format(new Date(t.due_on + "T12:00"))}
+                        </small>
+                      )}
+                    </div>
+                  ))}
                 </section>
-                {admin && (
+                <div>
                   <section>
-                    <h2>Team</h2>
-                    <p>
-                      {data.members.length} member
-                      {data.members.length === 1 ? "" : "s"} ·{" "}
-                      {data.invites.length} pending
-                    </p>
-                    <button className="secondary" onClick={() => go("Team")}>
-                      <Send />
-                      Invite employees
-                    </button>
+                    <h2>My progress</h2>
+                    <div className="progress">
+                      <CircleCheck />
+                      <strong>
+                        {done} of {mine.length}
+                      </strong>{" "}
+                      completed
+                    </div>
+                    <progress max={mine.length || 1} value={done} />
+                    <div className="item">
+                      <span>Due today</span>
+                      {due}
+                    </div>
+                    <div className="item">
+                      <span>Overdue</span>
+                      {late}
+                    </div>
                   </section>
-                )}
+                  {admin && (
+                    <section>
+                      <h2>Team</h2>
+                      <p>
+                        {data.members.length} member
+                        {data.members.length === 1 ? "" : "s"} ·{" "}
+                        {data.invites.length} pending
+                      </p>
+                      <button className="secondary" onClick={() => go("Team")}>
+                        <Send />
+                        Invite employees
+                      </button>
+                    </section>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
       </main>

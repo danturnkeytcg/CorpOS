@@ -7,6 +7,9 @@ const db = new PGlite()
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 const [a,b,alice,bob,shared] = [1,2,3,4,5].map(id)
 const changes = {
+  metric_reports:["title='changed'",`(org_id,creator_id,title,unit,visibility) values ('${b}','${bob}','Test','number','company')`],
+  report_imports:["filename='changed'",`(org_id,report_id,source_date,filename,mapping,observations) values ('${b}','${b}',current_date,'x','{}','[]')`],
+  report_preferences:["position=2",`(org_id,report_id,position) values ('${b}','${b}',1)`],
   tasks: ["completed = true", `(org_id,title) values ('${b}','intrusion')`],
   organizations: ["name = 'changed'", "(org_id,name) values (gen_random_uuid(),'new')"],
   memberships: ["role = 'owner'", `(org_id,user_id,role) values ('${b}','${alice}','owner')`],
@@ -60,6 +63,9 @@ test('tenant boundaries', async t => {
         values ('${org}','person@example.test','viewer',now()+interval '1 day');
       insert into tasks (org_id,creator_id,title,visibility)
         values ('${org}','${user}','Team update','company');
+      insert into metric_reports values ('${org}','${org}','${user}','Test','number','private');
+      insert into report_imports values ('${org}','${org}',now(),current_date,'fixture.csv','{}','[{"day":"2026-01-01","value":1,"category":"A"}]');
+      insert into report_preferences values ('${org}','${org}','${user}',1);
       insert into org_modules values ('${org}','sales',false);
     `)
   }
@@ -76,6 +82,34 @@ test('tenant boundaries', async t => {
       await denied(`delete from ${table} where org_id = '${b}'`)
     })
   }
+  await t.test('snapshot totals, imports and private relevance settings', async()=>{
+    const rpc=async(sql,...args)=>(await db.query('select '+sql+' val',args)).rows[0].val
+    const save=(org,target=null,date='2026-02-03',value=4)=>rpc(
+      `import_metric($1,$2,'{"title":"Units","unit":"number","visibility":"company"}','data.csv',$3,'{}',$4)`,
+      org,target,date,JSON.stringify([value,2].map(value=>({day:'2026-02-01',category:'West',value}))))
+    const library=org=>rpc('report_library($1)',org)
+    await login(alice)
+    await assert.rejects(save(b),/Editor access/)
+    const report=await save(a)
+    await save(a,report)
+    assert.equal((await rpc('report_history($1,$2)',a,report)).length,1)
+    await assert.rejects(save(a,report,'2026-01-01'),/newer snapshot/)
+    await assert.rejects(save(a,report,'2026-02-04','oops'),/Check the dates|invalid input/)
+    await save(a,report,'2026-02-04',5)
+    await rpc('arrange_reports($1,array[$2::uuid],$2)',a,report)
+    const first=(await library(a))[0]
+    assert.equal(first.series[0].value,7)
+    assert.equal(first.dismissed,true)
+    await login(shared)
+    assert.equal((await library(a)).length,1)
+    assert.equal((await library(a))[0].dismissed,false)
+    assert.deepEqual(await rpc('report_history($1,$2)',a,a),[])
+    await assert.rejects(save(a,report),/report author/)
+    await assert.rejects(save(b),/Editor access/)
+    await login(bob)
+    assert.deepEqual(await library(a),[])
+    await assert.rejects(rpc('arrange_reports($1,array[$2::uuid])',a,report),{code:'42501'})
+  })
   await t.test('private tasks stay private even from owners', async () => {
     await login(shared)
     await db.query("insert into tasks (org_id,title) values ($1,'Private reminder')", [b])
@@ -155,5 +189,33 @@ test('tenant boundaries', async t => {
     assert.equal((await scalar("workspace($1)",org)).members.length,2)
     await login(shared)
     assert.deepEqual((await scalar("workspace($1)",org)).members,[])
+  })
+  await t.test('company email policy is owner-controlled, exact and tenant scoped', async () => {
+    const query=async (sql,...args)=>(await db.query('select '+sql+' as val',args)).rows[0].val
+    await login(alice)
+    await assert.rejects(query("setup_company('Invalid','*.test','default')"),/valid domain/)
+    const org=await query("setup_company('Domain test','  EXAMPLE.TEST ','google')")
+    const invite=email=>query("invite_employee($1,$2,'admin')",org,email)
+    const policy=domain=>query("set_email_policy($1,$2,'microsoft')",org,domain)
+    const settings=(await query("workspace($1)",org)).companies.find(c=>c.org_id===org)
+    assert.equal(settings.employee_domain,'example.test')
+    assert.equal(settings.mail_provider,'google')
+    for(const email of ['x@sub.example.test','x@notexample.test','x@example.test.evil'])
+      await assert.rejects(invite(email),/ending in @example.test/)
+    const oldLink=await invite('bob@example.test')
+    await policy('different.test')
+    await policy('example.test')
+    await login(bob)
+    await assert.rejects(query("accept_invite($1)",oldLink),/invalid/)
+    await assert.rejects(policy(null),/Only an owner/)
+    await login(alice)
+    const link=await invite('Bob@EXAMPLE.TEST')
+    await login(bob)
+    assert.equal(await query("accept_invite($1)",link),org)
+    await assert.rejects(policy(null),/Only an owner/)
+    await login(alice)
+    await policy(null)
+    assert.ok(await invite('x@different.test'))
+    assert.equal((await query('workspace($1)',org)).members.length,2)
   })
 })

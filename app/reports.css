@@ -1,0 +1,191 @@
+.cards,
+.inputs,
+.stats,
+.samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 15px;
+}
+.cards {
+  margin-bottom: 22px;
+}
+.cards section {
+  margin: 0;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.cards section[draggable="true"] {
+  cursor: grab;
+}
+.reportTitle,
+.sort button {
+  background: none;
+  color: var(--green);
+  padding: 3px 0;
+  min-height: 30px;
+  text-align: left;
+  white-space: normal;
+}
+.reportTitle {
+  width: 100%;
+  justify-content: flex-start;
+}
+.reportTitle svg:last-child {
+  margin-left: auto;
+}
+.sort {
+  display: flex;
+  align-items: center;
+  color: #91a59c;
+  gap: 15px;
+}
+.sort > svg {
+  margin-right: auto;
+}
+.cards strong,
+.stats strong {
+  display: block;
+  font:
+    normal 31px/1.3 Georgia,
+    serif;
+  letter-spacing: -1px;
+  margin: 7px 0;
+}
+.trend {
+  width: 100%;
+  height: 185px;
+  margin: 14px 0;
+}
+.cards .trend {
+  height: 75px;
+}
+.stats > div,
+.file {
+  background: #f3f6f1;
+  padding: 16px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.inputs {
+  margin: 20px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+.inputs label,
+.file {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+}
+.inputs select,
+.inputs input,
+.file input {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  font-weight: 400;
+}
+.file {
+  margin: 18px 0;
+  border: 1px dashed #92a897;
+}
+.tableScroll {
+  max-height: 310px;
+  overflow: auto;
+  margin: 14px 0;
+}
+.tableScroll table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.tableScroll th {
+  background: #f3f6f1;
+  position: sticky;
+  top: 0;
+}
+.tableScroll td,
+.tableScroll th {
+  border-bottom: 1px solid var(--line);
+  padding: 11px;
+}
+.tableScroll tr > *:last-child {
+  text-align: right;
+}
+.emptyReports,
+.signal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.emptyReports > div,
+.signal > div:first-child {
+  flex: 1;
+  min-width: min(220px, 100%);
+  overflow-wrap: anywhere;
+}
+.emptyReports > svg:not(.scene) {
+  width: 48px;
+  height: 48px;
+  background: var(--soft);
+  padding: 11px;
+  border-radius: 12px;
+  color: var(--green);
+}
+.emptyReports p,
+.signal p,
+.signal .row {
+  margin: 0;
+  font-size: 14px;
+}
+.signal {
+  background: #fffaf0;
+  border-color: #e9dfc8;
+}
+.signal small {
+  color: #916023;
+  font-weight: 600;
+}
+.signal h2 {
+  margin: 4px 0;
+}
+.reports .heading {
+  margin-bottom: 12px;
+}
+h2,
+h3 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  aside nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  aside footer {
+    position: absolute;
+    right: 8px;
+    top: 77px;
+  }
+  nav button,
+  footer button {
+    padding: 5px;
+    font-size: 12px;
+    width: auto;
+    gap: 4px;
+  }
+  nav {
+    gap: 3px;
+    flex-wrap: wrap;
+    padding-right: 76px;
+  }
+  .signal .row button {
+    flex: auto;
+    padding: 8px;
+  }
+  .stats strong {
+    font-size: 25px;
+  }
+}

@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
-const url = "http://127.0.0.1:3000";
+const url = process.env.PREVIEW_URL || "http://127.0.0.1:3000";
 const run = Date.now();
 async function open(email, link = url, width = 1280) {
   const p = await browser.newPage({ viewport: { width, height: 860 } });
@@ -24,9 +24,81 @@ try {
   await owner.getByText("Add task").click();
   await owner.getByText("Team planning").waitFor();
   await owner.screenshot({ path: "/private/tmp/corpos-home.png" });
+  await owner.getByText("Import data", { exact: true }).click();
+  await owner.getByText("Sales overview", { exact: true }).click();
+  await owner.getByText("Save report").click();
+  await owner.getByText("Daily totals by group").waitFor();
+  await owner.getByRole("button", { name: "Home" }).click();
+  await owner.getByText("Follow up", { exact: true }).click();
+  await owner.getByText(/Review Sample/).waitFor();
+  await owner.getByText("All reports", { exact: true }).click();
+  await owner.getByText("New report").click();
+  await owner
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "demo.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Date,Region,Revenue\n2026-12-05,East,40\n2026-12-06,East,70",
+      ),
+    });
+  await owner.getByLabel("Who can see this?").selectOption("company");
+  await owner.getByText("Save report").click();
+  await owner.getByText("Daily totals by group").waitFor();
+  await owner.getByText("All reports", { exact: false }).click();
+  await owner.getByLabel("Move earlier").last().click();
+  await owner
+    .locator(".reportTitle")
+    .first()
+    .filter({ hasText: /Sample/ })
+    .waitFor();
+  await owner.getByRole("button", { name: "Home" }).click();
+  assert(
+    await owner
+      .locator(".trend")
+      .first()
+      .evaluate((el) => el.clientWidth > 200),
+  );
+  await owner.screenshot({
+    path: "/private/tmp/corpos-reports.png",
+    fullPage: true,
+  });
+  await owner.getByLabel("Dismiss until next import").click();
+  await owner
+    .locator(".signal")
+    .filter({ hasText: /Sample/ })
+    .waitFor();
+  await owner.reload();
+  await owner
+    .locator(".signal")
+    .filter({ hasText: /Sample/ })
+    .waitFor();
+  await owner.locator(".reportTitle").filter({ hasText: /demo/ }).click();
+  await owner.getByText("Replace data").click();
+  await owner
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "demo.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Date,Region,Revenue\n2026-12-05,East,40\n2026-12-06,East,70",
+      ),
+    });
+  await owner.getByText("Replace snapshot").click();
+  await owner.getByText("Daily totals by group").waitFor();
+  assert.equal(await owner.getByText(/Snapshot .*2 rows/).count(), 1);
+  await owner.getByRole("button", { name: "Home" }).click();
   await owner.getByText("Invite employees").click();
+  await owner
+    .getByLabel("Employee email", { exact: true })
+    .fill("other@outside.test");
+  await owner.getByText("Create invite").click();
+  await owner
+    .getByRole("alert")
+    .getByText(/ending in/)
+    .waitFor();
   const email = "sam+" + run + "@example.test";
-  await owner.getByLabel("Employee email").fill(email);
+  await owner.getByLabel("Employee email", { exact: true }).fill(email);
   await owner.getByText("Create invite").click();
   const link = decodeURIComponent(await owner.locator("a").getAttribute("href"))
     .split(": ")
@@ -40,6 +112,8 @@ try {
     .waitFor();
   const employee = await open(email, url, 375);
   await employee.getByText("Accept invitation").click();
+  await employee.locator(".reportTitle").filter({ hasText: /demo/ }).waitFor();
+  assert.equal(await employee.getByText(/Sample · Net sales/).count(), 0);
   await employee.getByText("Shared", { exact: true }).click();
   await employee.getByText("Team planning").waitFor();
   assert.equal(await employee.getByText("Private draft").count(), 0);

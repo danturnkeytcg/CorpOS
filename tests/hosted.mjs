@@ -16,6 +16,9 @@ assert.equal(auth.disable_signup, false);
 assert.equal(auth.mailer_autoconfirm, false);
 console.log("Email signup enabled, verification required");
 for (const name of [
+  "metric_reports",
+  "report_imports",
+  "report_preferences",
   "organizations",
   "memberships",
   "tasks",
@@ -27,6 +30,8 @@ for (const name of [
   assert.equal(error.code, "42501", name);
 }
 for (const [name, args] of Object.entries({
+  report_library: { company: null },
+  report_history: { company: null, target: null },
   workspace: { company: null },
   team: { company: null },
   my_invites: {},

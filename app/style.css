@@ -18,7 +18,7 @@ body {
     "Segoe UI",
     sans-serif;
 }
-svg:not(.scene) {
+svg:not(.scene, .trend) {
   width: 18px;
   height: 18px;
   flex: none;
@@ -484,4 +484,21 @@ form + small {
   .item button {
     padding: 6px;
   }
+}
+.mailFields {
+  margin: 12px 0 18px;
+  overflow-wrap: anywhere;
+}
+.mailFields label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 15px;
+}
+.mailFields label input,
+.mailFields select {
+  display: block;
+  width: 100%;
+  font-weight: 400;
+  margin: 6px 0;
 }

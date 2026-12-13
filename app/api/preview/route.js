@@ -49,9 +49,38 @@ export async function POST(req) {
   if (action === "session") return NextResponse.json(user ?? null);
   if (!user) return new Response("Sign in again", { status: 401 });
   const calls = {
+    report_library: ["select report_library($1)", args.company],
+    report_history: ["select report_history($1,$2)", args.company, args.target],
+    arrange_reports: [
+      "select arrange_reports($1,$2,$3)",
+      args.company,
+      args.ordered,
+      args.dismiss,
+    ],
+    import_metric: [
+      "select import_metric($1,$2,$3,$4,$5,$6,$7)",
+      args.company,
+      args.target,
+      args.settings,
+      args.source_file,
+      args.as_of,
+      args.columns_map,
+      JSON.stringify(args.observations),
+    ],
     my_invites: ["select my_invites()"],
     workspace: ["select workspace($1)", args.company],
-    create_company: ["select create_company($1)", args.company_name],
+    setup_company: [
+      "select setup_company($1,$2,$3)",
+      args.company_name,
+      args.domain_name,
+      args.provider,
+    ],
+    set_email_policy: [
+      "select set_email_policy($1,$2,$3)",
+      args.company,
+      args.domain_name,
+      args.provider,
+    ],
     invite_employee: [
       "select invite_employee($1,$2,$3)",
       args.company,

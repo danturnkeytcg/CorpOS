@@ -5,3 +5,4 @@ node_modules/
 m0/
 supabase/.temp/
 supabase/.branches/
+.next-preview/
